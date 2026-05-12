@@ -1,0 +1,103 @@
+# Kong Helm values — DB-less mode with declarative config
+# Chart: kong/kong (latest from charts.konghq.com)
+# Kong version: 3.x
+
+image:
+  repository: kong
+  tag: "3.9"       # pin minor for reproducibility; update to latest 3.x patch
+
+env:
+  database: "off"
+  declarative_config: /kong/declarative/kong.yaml
+
+  # Logging — structured JSON for Fluentbit
+  log_level: notice
+  nginx_http_log_format: |
+    '$remote_addr - $remote_user [$time_local] "$request" '
+    '$status $body_bytes_sent "$http_referer" '
+    '"$http_user_agent" "$http_x_forwarded_for" '
+    'rt=$request_time uct="$upstream_connect_time" uht="$upstream_header_time" urt="$upstream_response_time"'
+
+  # Trust X-Forwarded-For from Nginx
+  nginx_proxy_real_ip_header: X-Forwarded-For
+  trusted_ips: "0.0.0.0/0,::/0"
+
+  # Plugins enabled — bundled set is sufficient
+  plugins: bundled
+
+  # Admin API — only accessible inside cluster
+  admin_listen: "0.0.0.0:8001"
+
+  # Status endpoint — for K8s readiness/liveness probes
+  status_listen: "0.0.0.0:8100"
+
+proxy:
+  enabled: true
+  http:
+    enabled: true
+    servicePort: 8000
+    containerPort: 8000
+  tls:
+    enabled: false   # TLS terminated at Nginx; Kong receives plain HTTP from Nginx
+
+admin:
+  enabled: true
+  http:
+    enabled: true
+    servicePort: 8001
+    containerPort: 8001
+  type: ClusterIP  # Admin not externally exposed
+
+# Mount kong.yaml from K8s Secret
+secretVolumes:
+  - kong-declarative-config
+
+# Istio sidecar — enable for mTLS
+podAnnotations:
+  sidecar.istio.io/inject: "true"
+
+# Resource allocation
+resources:
+  requests:
+    cpu: 200m
+    memory: 256Mi
+  limits:
+    cpu: 1000m
+    memory: 512Mi
+
+# Readiness probe — checks /status/ready via status port 8100
+readinessProbe:
+  httpGet:
+    path: /status/ready
+    port: 8100
+  initialDelaySeconds: 15
+  periodSeconds: 10
+  failureThreshold: 3
+
+livenessProbe:
+  httpGet:
+    path: /status
+    port: 8100
+  initialDelaySeconds: 30
+  periodSeconds: 20
+  failureThreshold: 5
+
+# Init container — fetch RS256 public key from OpenBao and inject into kong.yaml
+# Comment out this section if OpenBao is not yet configured.
+# In that case: manually edit kong.yaml rsa_public_key placeholder before deployment.
+deployment:
+  kong:
+    enabled: true
+
+# ServiceAccount for OpenBao K8s auth
+serviceAccount:
+  create: true
+  name: kong
+
+# Replica count — 2 for HA
+replicaCount: 2
+
+# PodDisruptionBudget
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1

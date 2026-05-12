@@ -1,0 +1,150 @@
+{% extends "layout.html" %}
+{% block title %}Search — QuillStack{% endblock %}
+
+{% block head %}
+<style>
+.search-hero{padding:48px 24px 32px;text-align:center;background:radial-gradient(ellipse 60% 40% at 50% 0%,rgba(99,102,241,.12),transparent)}
+.search-hero h1{font-size:28px;font-weight:800;margin-bottom:20px}
+.search-box-wrap{max-width:600px;margin:0 auto;position:relative}
+.search-box{width:100%;background:var(--bg2);border:2px solid var(--border);border-radius:14px;color:var(--text);padding:14px 50px 14px 18px;font-size:15px;outline:none;transition:.2s}
+.search-box:focus{border-color:var(--indigo);box-shadow:0 0 0 4px var(--indigo-dim)}
+.search-box::placeholder{color:var(--text3)}
+.search-icon{position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:18px;color:var(--text3)}
+
+.search-layout{max-width:900px;margin:0 auto;padding:0 24px 60px}
+.filter-row{display:flex;gap:10px;margin:24px 0 20px;flex-wrap:wrap;align-items:center}
+.filter-chip{background:var(--bg2);border:1px solid var(--border);color:var(--text2);padding:5px 14px;border-radius:20px;font-size:12px;font-weight:500;cursor:pointer;transition:.15s}
+.filter-chip:hover,.filter-chip.active{border-color:var(--indigo);color:var(--indigo2);background:var(--indigo-dim)}
+
+.result-item{padding:20px 22px;display:flex;flex-direction:column;gap:8px;transition:.15s}
+.result-item:hover .result-title{color:var(--indigo2)}
+.result-title{font-size:16px;font-weight:700;color:var(--text);transition:.15s}
+.result-excerpt{font-size:13px;color:var(--text2);line-height:1.6;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.result-meta{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--text3)}
+.score-bar-wrap{width:60px;height:4px;background:var(--border);border-radius:2px;overflow:hidden}
+.score-bar{height:100%;background:linear-gradient(90deg,var(--indigo),var(--purple));border-radius:2px}
+
+.empty-results{text-align:center;padding:60px 0;color:var(--text3)}
+.empty-results .icon{font-size:40px;margin-bottom:12px}
+
+.searching-indicator{display:none;text-align:center;padding:40px;color:var(--text3)}
+.searching-indicator.show{display:block}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="search-hero">
+  <h1>Search Posts</h1>
+  <div class="search-box-wrap">
+    <input class="search-box" id="search-input" type="search"
+      placeholder="Search posts, topics, tags…"
+      oninput="scheduleSearch()" autofocus>
+    <span class="search-icon">⌕</span>
+  </div>
+</div>
+
+<div class="search-layout">
+  <div class="filter-row">
+    <span style="font-size:12px;color:var(--text3)">Quick filters:</span>
+    {% set all_tags = [] %}
+    {% for p in [] %}{% endfor %}
+    <span class="filter-chip" onclick="quickFilter('golang')">golang</span>
+    <span class="filter-chip" onclick="quickFilter('kafka')">kafka</span>
+    <span class="filter-chip" onclick="quickFilter('kubernetes')">kubernetes</span>
+    <span class="filter-chip" onclick="quickFilter('ai')">ai</span>
+    <span class="filter-chip" onclick="quickFilter('python')">python</span>
+    <span class="filter-chip" onclick="clearSearch()">✕ Clear</span>
+  </div>
+
+  <div id="searching" class="searching-indicator">
+    <span style="font-size:24px">⌕</span><br>Searching…
+  </div>
+
+  <div id="results" style="display:flex;flex-direction:column;gap:12px">
+    <div class="empty-results">
+      <div class="icon">✦</div>
+      <p>Type something to search across all posts</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let timer = null;
+
+function scheduleSearch() {
+  clearTimeout(timer);
+  const q = document.getElementById('search-input').value.trim();
+  if (!q) { showEmpty(); return; }
+  timer = setTimeout(() => doSearch(q), 350);
+}
+
+function quickFilter(tag) {
+  document.getElementById('search-input').value = tag;
+  doSearch(tag);
+  document.querySelectorAll('.filter-chip').forEach(c => {
+    c.classList.toggle('active', c.textContent === tag);
+  });
+}
+
+function clearSearch() {
+  document.getElementById('search-input').value = '';
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  showEmpty();
+}
+
+function showEmpty() {
+  document.getElementById('searching').classList.remove('show');
+  document.getElementById('results').innerHTML = `
+    <div class="empty-results"><div class="icon">✦</div><p>Type something to search across all posts</p></div>`;
+}
+
+async function doSearch(q) {
+  document.getElementById('searching').classList.add('show');
+  document.getElementById('results').innerHTML = '';
+  try {
+    const r = await fetch('/api/search?q=' + encodeURIComponent(q));
+    const d = await r.json();
+    document.getElementById('searching').classList.remove('show');
+    renderResults(d.results || []);
+  } catch(e) {
+    document.getElementById('searching').classList.remove('show');
+    document.getElementById('results').innerHTML = `<div class="empty-results"><p style="color:var(--red)">Search failed — server error</p></div>`;
+  }
+}
+
+function renderResults(results) {
+  const container = document.getElementById('results');
+  if (!results.length) {
+    container.innerHTML = `<div class="empty-results"><div class="icon">🔍</div><p>No results found</p></div>`;
+    return;
+  }
+  const maxScore = Math.max(...results.map(r => r.score), 1);
+  container.innerHTML = results.map(r => `
+    <a href="/post/${r.slug}" style="display:block">
+      <div class="card result-item">
+        <div class="result-title">${esc(r.title)}</div>
+        <div class="result-excerpt">${esc(r.excerpt || '')}</div>
+        <div class="result-meta">
+          <span>${esc(r.author)}</span>
+          <span>·</span>
+          <span>${r.views} views</span>
+          <span>·</span>
+          <div class="score-bar-wrap" title="Relevance: ${r.score}">
+            <div class="score-bar" style="width:${Math.round(r.score/maxScore*100)}%"></div>
+          </div>
+          <span style="font-size:10px">relevance</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          ${(r.hashtags||'').split(',').filter(t=>t.trim()).map(t=>`<span class="tag">#${esc(t.trim())}</span>`).join('')}
+        </div>
+      </div>
+    </a>`).join('');
+}
+
+function esc(s) {
+  return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+</script>
+{% endblock %}

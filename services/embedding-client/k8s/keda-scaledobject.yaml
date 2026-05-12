@@ -1,0 +1,19 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: embedding-client-scaler
+  namespace: platform
+spec:
+  scaleTargetRef:
+    name: embedding-client
+  minReplicaCount: 1
+  maxReplicaCount: 5
+  cooldownPeriod: 60
+  triggers:
+    # Scale on embed.requested consumer lag — search-service drives this topic
+    - type: kafka
+      metadata:
+        bootstrapServers: platform-kafka-kafka-bootstrap.kafka.svc.cluster.local:9092
+        consumerGroup: embed-requested-workers
+        topic: embed.requested
+        lagThreshold: "10"

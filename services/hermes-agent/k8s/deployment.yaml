@@ -1,0 +1,84 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hermes-agent
+  namespace: platform
+  labels:
+    app: hermes-agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hermes-agent
+  template:
+    metadata:
+      labels:
+        app: hermes-agent
+      annotations:
+        sidecar.istio.io/inject: "true"
+    spec:
+      imagePullSecrets:
+        - name: ghcr-secret
+      containers:
+        - name: hermes-agent
+          image: ghcr.io/noobed-max/fanout-ai/hermes-agent:latest
+          ports:
+            - containerPort: 8642
+          env:
+            # Hermes API key — hardcoded for initial build
+            # Replace with K8s Secret reference before production
+            - name: HERMES_API_KEY
+              value: "test123"
+            - name: HERMES_PORT
+              value: "8642"
+            - name: HERMES_LOG_LEVEL
+              value: "info"
+            # LLM backend — set llm:endpoint:current and llm:api_key:current in Valkey
+            # These are read dynamically at startup via the init script if desired,
+            # but for now can be overridden directly here
+            - name: LLM_ENDPOINT
+              value: "https://generativelanguage.googleapis.com/v1beta/openai"
+            - name: LLM_API_KEY
+              value: ""   # ← SET YOUR GEMINI API KEY HERE (or via kubectl set env)
+            - name: KAFKA_BROKERS
+              value: platform-kafka-kafka-bootstrap.kafka.svc.cluster.local:9092
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8642
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8642
+            initialDelaySeconds: 20
+            periodSeconds: 30
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hermes-agent
+  namespace: platform
+spec:
+  selector:
+    app: hermes-agent
+  ports:
+    - port: 8642
+      targetPort: 8642
+      protocol: TCP
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: hermes-agent
+  namespace: platform

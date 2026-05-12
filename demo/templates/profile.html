@@ -1,0 +1,113 @@
+{% extends "layout.html" %}
+{% block title %}{{ user.username }} — QuillStack{% endblock %}
+{% block head %}
+<style>
+.profile-hero{background:linear-gradient(135deg,rgba(99,102,241,.1),rgba(167,139,250,.06));border-bottom:1px solid var(--border);padding:40px 24px}
+.profile-hero-inner{max-width:800px;margin:0 auto;display:flex;gap:24px;align-items:flex-start}
+.profile-av{width:72px;height:72px;min-width:72px;background:linear-gradient(135deg,var(--indigo),var(--purple));border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:800;color:#fff}
+.profile-info h1{font-size:22px;font-weight:800;margin-bottom:4px}
+.profile-handle{font-size:13px;color:var(--text3);margin-bottom:8px}
+.profile-bio{font-size:14px;color:var(--text2);max-width:480px;line-height:1.6}
+.profile-meta{display:flex;gap:20px;margin-top:12px;font-size:12px;color:var(--text3)}
+.profile-meta strong{color:var(--indigo2);font-size:16px;font-weight:700}
+
+.profile-body{max-width:800px;margin:0 auto;padding:32px 24px 60px;display:grid;grid-template-columns:1fr 280px;gap:24px}
+@media(max-width:700px){.profile-body{grid-template-columns:1fr}}
+
+.section-title{font-size:12px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:14px}
+
+.post-row{display:flex;justify-content:space-between;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--border);gap:12px}
+.post-row:last-child{border:none}
+.post-row-title{font-size:14px;font-weight:600;color:var(--text);line-height:1.4;transition:.15s}
+.post-row:hover .post-row-title{color:var(--indigo2)}
+.post-row-meta{font-size:11px;color:var(--text3);margin-top:4px}
+
+/* Edit bio form */
+.edit-panel{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:18px}
+.edit-panel h4{font-size:12px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:12px}
+.save-btn{width:100%;margin-top:10px;padding:9px;background:var(--indigo);color:#fff;border:none;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;transition:.15s}
+.save-btn:hover{background:#4f46e5}
+
+.account-info{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:18px;margin-top:16px}
+.account-info h4{font-size:12px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:12px}
+.info-row{display:flex;justify-content:space-between;font-size:12px;padding:5px 0;border-bottom:1px solid var(--border)}
+.info-row:last-child{border:none}
+.info-row span:first-child{color:var(--text3)}
+.info-row span:last-child{color:var(--text2);font-weight:500}
+</style>
+{% endblock %}
+{% block content %}
+<div class="profile-hero">
+  <div class="profile-hero-inner">
+    <div class="profile-av">{{ user.username[0].upper() }}</div>
+    <div class="profile-info">
+      <h1>{{ user.username }}</h1>
+      <div class="profile-handle">Member since {{ (user.created_at | int) | timestamp }}</div>
+      {% if user.bio %}
+      <div class="profile-bio">{{ user.bio }}</div>
+      {% else %}
+      <div class="profile-bio" style="color:var(--text3);font-style:italic">No bio yet.</div>
+      {% endif %}
+      <div class="profile-meta">
+        <div><strong>{{ my_posts | length }}</strong><br>Posts</div>
+        <div><strong>{{ my_posts | sum(attribute='views') }}</strong><br>Total views</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="profile-body">
+  <!-- Posts list -->
+  <div>
+    <div class="section-title">Your Posts</div>
+    {% if my_posts %}
+      {% for post in my_posts %}
+      <a href="/post/{{ post.slug }}">
+        <div class="post-row">
+          <div>
+            <div class="post-row-title">{{ post.title }}</div>
+            <div class="post-row-meta">{{ (post.published_at | int) | timestamp }} · {{ post.views }} views</div>
+            <div style="margin-top:6px;display:flex;gap:5px">
+              {% for tag in post.hashtags.split(',')[:3] %}
+                {% if tag.strip() %}<span class="tag">#{{ tag.strip() }}</span>{% endif %}
+              {% endfor %}
+            </div>
+          </div>
+          <span style="font-size:12px;color:var(--text3);white-space:nowrap">→</span>
+        </div>
+      </a>
+      {% endfor %}
+    {% else %}
+      <div style="text-align:center;padding:40px 0;color:var(--text3)">
+        <div style="font-size:32px;margin-bottom:10px">✍️</div>
+        <p>You haven't published anything yet.</p>
+        <a href="/write"><button class="btn btn-primary" style="margin-top:14px">Write your first post</button></a>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Sidebar -->
+  <aside>
+    <div class="edit-panel">
+      <h4>Edit Bio</h4>
+      <form method="POST" action="/profile/update">
+        <textarea class="input" name="bio" rows="4"
+          style="font-size:13px;resize:vertical"
+          placeholder="Tell readers about yourself…"
+          maxlength="160">{{ user.bio or '' }}</textarea>
+        <button type="submit" class="save-btn">Save</button>
+      </form>
+    </div>
+
+    <div class="account-info">
+      <h4>Account</h4>
+      <div class="info-row"><span>Username</span><span>{{ user.username }}</span></div>
+      <div class="info-row"><span>Email</span><span>{{ user.email }}</span></div>
+      <div class="info-row"><span>Joined</span><span>{{ (user.created_at | int) | timestamp }}</span></div>
+      <div style="margin-top:12px">
+        <a href="/logout"><button class="btn btn-danger" style="width:100%;justify-content:center;font-size:12px">Sign out</button></a>
+      </div>
+    </div>
+  </aside>
+</div>
+{% endblock %}

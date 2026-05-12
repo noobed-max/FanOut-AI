@@ -1,0 +1,19 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: analytics-service-scaler
+  namespace: platform
+spec:
+  scaleTargetRef:
+    name: analytics-service
+  minReplicaCount: 1
+  maxReplicaCount: 8
+  cooldownPeriod: 60
+  triggers:
+    # Scale on post.viewed consumer lag — high view traffic → more replicas
+    - type: kafka
+      metadata:
+        bootstrapServers: platform-kafka-kafka-bootstrap.kafka.svc.cluster.local:9092
+        consumerGroup: analytics-viewed-workers
+        topic: post.viewed
+        lagThreshold: "100"

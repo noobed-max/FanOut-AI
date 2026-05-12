@@ -1,0 +1,11 @@
+node_modules
+.next
+.git
+.env*.local
+npm-debug.log*
+.DS_Store
+README.md
+e2e
+playwright-report
+test-results
+*.spec.ts

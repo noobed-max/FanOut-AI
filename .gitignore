@@ -1,0 +1,41 @@
+# Go binaries
+services/*/bin/
+*.exe
+
+# Go test cache
+*.test
+*.out
+
+# Go module cache
+vendor/
+
+# Node / Next.js
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.env.local
+
+# Hermes secrets
+hermes/.env
+hermes/*.key
+
+# Env files with secrets
+.env
+.env.local
+**/.env
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Colab checkpoints
+colab/.ipynb_checkpoints/
+
+# Build artifacts
+dist/
+build/

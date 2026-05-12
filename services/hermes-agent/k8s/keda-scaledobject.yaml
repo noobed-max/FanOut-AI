@@ -1,0 +1,19 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: hermes-scaler
+  namespace: platform
+spec:
+  scaleTargetRef:
+    name: hermes-agent
+  minReplicaCount: 1
+  maxReplicaCount: 20
+  cooldownPeriod: 60
+  triggers:
+    # Scale on ai-requests consumer lag — 1 replica per 5 queued messages
+    - type: kafka
+      metadata:
+        bootstrapServers: platform-kafka-kafka-bootstrap.kafka.svc.cluster.local:9092
+        consumerGroup: hermes-agents
+        topic: ai-requests
+        lagThreshold: "5"

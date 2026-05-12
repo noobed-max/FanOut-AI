@@ -1,0 +1,144 @@
+{% extends "layout.html" %}
+{% block title %}QuillStack — Technical Writing Platform{% endblock %}
+
+{% block head %}
+<style>
+.hero{padding:56px 24px 40px;text-align:center;background:radial-gradient(ellipse 80% 50% at 50% -10%,rgba(99,102,241,.18),transparent)}
+.hero h1{font-size:clamp(28px,5vw,46px);font-weight:800;line-height:1.2;margin-bottom:14px}
+.hero h1 span{background:linear-gradient(135deg,var(--indigo2),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hero p{color:var(--text2);font-size:16px;max-width:500px;margin:0 auto 28px}
+.hero-actions{display:flex;gap:12px;justify-content:center}
+
+.feed-layout{max-width:1100px;margin:0 auto;padding:0 24px 60px;display:grid;grid-template-columns:1fr 300px;gap:32px}
+@media(max-width:800px){.feed-layout{grid-template-columns:1fr}}
+
+/* Post card */
+.post-card{padding:24px;cursor:pointer;display:flex;flex-direction:column;gap:12px}
+.post-card:hover .post-title{color:var(--indigo2)}
+.post-meta{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text3)}
+.post-author{display:flex;align-items:center;gap:6px}
+.author-avatar{width:22px;height:22px;background:linear-gradient(135deg,var(--indigo),var(--purple));border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff}
+.post-title{font-size:17px;font-weight:700;color:var(--text);line-height:1.35;transition:.15s}
+.post-excerpt{font-size:13px;color:var(--text2);line-height:1.6;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.post-footer{display:flex;align-items:center;justify-content:space-between;margin-top:4px}
+.post-tags{display:flex;gap:6px;flex-wrap:wrap}
+.post-stats{display:flex;gap:14px;font-size:11px;color:var(--text3)}
+
+/* Sidebar */
+.sidebar h3{font-size:12px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:14px}
+.trending-item{display:flex;gap:10px;padding:12px 0;border-bottom:1px solid var(--border)}
+.trending-item:last-child{border:none}
+.trending-num{font-size:18px;font-weight:800;color:var(--border2);line-height:1}
+.trending-title{font-size:13px;font-weight:600;color:var(--text2);line-height:1.4;transition:.15s}
+.trending-item:hover .trending-title{color:var(--text)}
+
+/* Load more */
+.load-more{display:flex;justify-content:center;margin-top:24px}
+
+/* Stats strip */
+.stats-strip{background:var(--bg2);border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:16px 24px;margin-bottom:32px}
+.stats-inner{max-width:1100px;margin:0 auto;display:flex;gap:40px}
+.stat-item{text-align:center}
+.stat-val{font-size:22px;font-weight:800;color:var(--indigo2)}
+.stat-lbl{font-size:11px;color:var(--text3);margin-top:2px}
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Hero -->
+<div class="hero">
+  <div style="max-width:1100px;margin:0 auto">
+    <h1>Write, Publish &<br><span>Discover with AI</span></h1>
+    <p>The technical writing platform with an AI assistant that actually understands code.</p>
+    <div class="hero-actions">
+      {% if current_user %}
+      <a href="/write"><button class="btn btn-primary" style="font-size:14px;padding:10px 24px">✍️ Start writing</button></a>
+      <a href="/ai"><button class="btn btn-ghost" style="font-size:14px;padding:10px 24px">✨ Try AI Chat</button></a>
+      {% else %}
+      <a href="/register"><button class="btn btn-primary" style="font-size:14px;padding:10px 24px">Join for free</button></a>
+      <a href="/login"><button class="btn btn-ghost" style="font-size:14px;padding:10px 24px">Sign in</button></a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Stats strip -->
+<div class="stats-strip">
+  <div class="stats-inner">
+    <div class="stat-item"><div class="stat-val" id="stat-posts">{{ posts|length }}</div><div class="stat-lbl">Posts</div></div>
+    <div class="stat-item"><div class="stat-val">{{ posts|sum(attribute='views') }}</div><div class="stat-lbl">Total reads</div></div>
+    <div class="stat-item"><div class="stat-val">∞</div><div class="stat-lbl">AI-powered</div></div>
+  </div>
+</div>
+
+<!-- Feed + Sidebar -->
+<div class="feed-layout">
+  <div>
+    <div id="feed" style="display:flex;flex-direction:column;gap:16px">
+      {% for post in posts %}
+      <a href="/post/{{ post.slug }}" style="display:block">
+        <div class="card post-card">
+          <div class="post-meta">
+            <div class="post-author">
+              <div class="author-avatar">{{ post.author[0].upper() }}</div>
+              <span>{{ post.author }}</span>
+            </div>
+            <span>·</span>
+            <span>{{ (post.published_at | int) | timestamp }}</span>
+            <span>·</span>
+            <span>{{ post.views }} views</span>
+          </div>
+          <div class="post-title">{{ post.title }}</div>
+          <div class="post-excerpt">{{ post.excerpt }}</div>
+          <div class="post-footer">
+            <div class="post-tags">
+              {% for tag in post.hashtags.split(',')[:3] %}
+                {% if tag.strip() %}<span class="tag">#{{ tag.strip() }}</span>{% endif %}
+              {% endfor %}
+            </div>
+            <span style="font-size:12px;color:var(--text3)">Read →</span>
+          </div>
+        </div>
+      </a>
+      {% else %}
+      <div style="text-align:center;padding:60px 0;color:var(--text3)">
+        <div style="font-size:40px;margin-bottom:12px">✦</div>
+        <p>No posts yet. <a href="/write" style="color:var(--indigo2)">Write the first one!</a></p>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Sidebar -->
+  <aside>
+    <div class="card" style="padding:20px;margin-bottom:20px">
+      <h3>Trending</h3>
+      {% for post in posts[:5] %}
+      <a href="/post/{{ post.slug }}">
+        <div class="trending-item">
+          <div class="trending-num">0{{ loop.index }}</div>
+          <div>
+            <div class="trending-title">{{ post.title }}</div>
+            <div style="font-size:11px;color:var(--text3);margin-top:3px">{{ post.views }} views</div>
+          </div>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+
+    <div class="card" style="padding:20px;background:linear-gradient(135deg,rgba(99,102,241,.12),rgba(167,139,250,.08));border-color:rgba(99,102,241,.25)">
+      <div style="font-size:24px;margin-bottom:10px">✨</div>
+      <div style="font-weight:700;margin-bottom:6px;color:var(--indigo2)">AI Writing Assistant</div>
+      <div style="font-size:13px;color:var(--text2);margin-bottom:16px;line-height:1.6">Draft posts, get explanations, and improve your writing with Hermes AI.</div>
+      <a href="/ai"><button class="btn btn-primary" style="width:100%;justify-content:center">Open AI Chat</button></a>
+    </div>
+  </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Register a simple Jinja timestamp filter equivalent in JS (for dynamic loads)
+// Posts are server-rendered, so no JS needed for initial load
+</script>
+{% endblock %}

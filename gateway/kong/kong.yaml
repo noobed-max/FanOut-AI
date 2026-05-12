@@ -1,0 +1,229 @@
+_format_version: "3.0"
+_transform: true
+
+# ── Services ──────────────────────────────────────────────────────────────────
+services:
+
+  # ── Auth Service (no JWT — public endpoint) ──────────────────────────────────
+  - name: auth-service
+    url: http://auth-service.platform.svc.cluster.local:80
+    connect_timeout: 5000
+    read_timeout: 10000
+    write_timeout: 10000
+    retries: 2
+    routes:
+      - name: auth-routes
+        paths: ["/auth"]
+        strip_path: false
+        methods: [GET, POST, OPTIONS]
+        preserve_host: false
+    plugins:
+      # Auth endpoints are public — no JWT plugin
+      # Rate-limit at Nginx layer (5r/m for /auth/login)
+      - name: rate-limiting
+        config:
+          minute: 20
+          policy: redis
+          redis_host: valkey.valkey.svc.cluster.local
+          redis_port: 6379
+          redis_password: "Valkey@2025!"
+          limit_by: ip
+          error_message: "rate limit exceeded — please wait before retrying"
+
+  # ── Post Service ──────────────────────────────────────────────────────────────
+  - name: post-service
+    url: http://post-service.platform.svc.cluster.local:80
+    connect_timeout: 5000
+    read_timeout: 30000
+    write_timeout: 30000
+    retries: 1
+    routes:
+      - name: post-routes
+        paths: ["/posts"]
+        strip_path: false
+        methods: [GET, POST, PATCH, DELETE, PUT, OPTIONS]
+        preserve_host: false
+    plugins:
+      - name: jwt
+        config:
+          secret_is_base64: false
+          key_claim_name: kid
+          claims_to_verify: [exp]
+      # Inject X-User-ID from JWT sub claim downstream
+      # Microservices trust this header and skip JWT re-verification
+      - name: request-transformer
+        config:
+          add:
+            headers:
+              - "X-User-ID:$(jwt.claims.sub)"
+
+  # ── AI Endpoints (on post-service — /posts/ai/*) ────────────────────────────
+  - name: post-ai-service
+    url: http://post-service.platform.svc.cluster.local:80
+    connect_timeout: 5000
+    read_timeout: 90000   # AI generate polls Hermes up to 60s server-side
+    write_timeout: 90000
+    retries: 0
+    routes:
+      - name: ai-routes
+        paths: ["/posts/ai"]
+        strip_path: false
+        methods: [POST, DELETE, OPTIONS]
+        preserve_host: false
+    plugins:
+      - name: jwt
+        config:
+          secret_is_base64: false
+          key_claim_name: kid
+          claims_to_verify: [exp]
+      - name: rate-limiting
+        config:
+          hour: 100          # 100 AI generations per user per hour
+          policy: redis
+          redis_host: valkey.valkey.svc.cluster.local
+          redis_port: 6379
+          redis_password: "Valkey@2025!"
+          limit_by: consumer
+          error_message: "AI rate limit reached — 100 requests per hour"
+      - name: request-transformer
+        config:
+          add:
+            headers:
+              - "X-User-ID:$(jwt.claims.sub)"
+
+  # ── Feed Service ──────────────────────────────────────────────────────────────
+  - name: feed-service
+    url: http://feed-service.platform.svc.cluster.local:80
+    connect_timeout: 5000
+    read_timeout: 10000
+    write_timeout: 10000
+    retries: 2
+    routes:
+      - name: feed-routes
+        paths: ["/feed"]
+        strip_path: false
+        methods: [GET, OPTIONS]
+        preserve_host: false
+    plugins:
+      - name: jwt
+        config:
+          secret_is_base64: false
+          key_claim_name: kid
+          claims_to_verify: [exp]
+      - name: rate-limiting
+        config:
+          minute: 60
+          policy: redis
+          redis_host: valkey.valkey.svc.cluster.local
+          redis_port: 6379
+          redis_password: "Valkey@2025!"
+          limit_by: consumer
+          error_message: "feed rate limit exceeded"
+      - name: prometheus
+        config:
+          status_code_metrics: true
+          latency_metrics: true
+      - name: request-transformer
+        config:
+          add:
+            headers:
+              - "X-User-ID:$(jwt.claims.sub)"
+
+  # ── Search Service ────────────────────────────────────────────────────────────
+  - name: search-service
+    url: http://search-service.platform.svc.cluster.local:80
+    connect_timeout: 5000
+    read_timeout: 15000
+    write_timeout: 10000
+    retries: 2
+    routes:
+      - name: search-routes
+        paths: ["/search"]
+        strip_path: false
+        methods: [GET, OPTIONS]
+        preserve_host: false
+    plugins:
+      - name: jwt
+        config:
+          secret_is_base64: false
+          key_claim_name: kid
+          claims_to_verify: [exp]
+      - name: rate-limiting
+        config:
+          minute: 100
+          policy: redis
+          redis_host: valkey.valkey.svc.cluster.local
+          redis_port: 6379
+          redis_password: "Valkey@2025!"
+          limit_by: consumer
+      - name: request-transformer
+        config:
+          add:
+            headers:
+              - "X-User-ID:$(jwt.claims.sub)"
+
+  # ── Analytics Service (internal metrics — not public facing) ─────────────────
+  - name: analytics-service
+    url: http://analytics-service.platform.svc.cluster.local:80
+    connect_timeout: 5000
+    read_timeout: 10000
+    write_timeout: 10000
+    retries: 2
+    routes:
+      - name: analytics-routes
+        paths: ["/analytics"]
+        strip_path: false
+        methods: [GET, OPTIONS]
+        preserve_host: false
+    plugins:
+      - name: jwt
+        config:
+          claims_to_verify: [exp]
+
+# ── Global JWT Consumer (RS256) ───────────────────────────────────────────────
+# In Kong 3.x DB-less mode, jwt_secrets requires:
+#   - key:            matches the JWT `iss` (issuer) claim
+#   - algorithm:      RS256
+#   - rsa_public_key: the RSA public key PEM
+#   - secret:         dummy value (required by schema even for asymmetric keys)
+consumers:
+  - username: platform-jwt-consumer
+    jwt_secrets:
+      - key: "platform-issuer"          # must match JWT `iss` claim from auth-service
+        algorithm: RS256
+        secret: "not-used-for-rs256"    # required by schema; ignored for RS256 verification
+        rsa_public_key: |
+          -----BEGIN PUBLIC KEY-----
+          # PLACEHOLDER — replaced by Kong init container at pod startup
+          # The init container fetches the real key from OpenBao and patches this file
+          # See: gateway/kong/helm-values.yaml initContainers section
+          # For dev without OpenBao: replace this block with your actual RSA public key PEM
+          -----END PUBLIC KEY-----
+
+# ── Global Plugins ────────────────────────────────────────────────────────────
+plugins:
+  # CORS — applied globally; Kong handles before reaching microservices
+  - name: cors
+    config:
+      origins:
+        - "*"                                       # tighten to actual domain in prod
+      methods: [GET, POST, PATCH, DELETE, PUT, OPTIONS]
+      headers:
+        - Authorization
+        - Content-Type
+        - X-User-ID
+        - X-Request-ID
+      exposed_headers:
+        - X-Auth-Token
+        - X-RateLimit-Remaining-Minute
+        - X-RateLimit-Limit-Minute
+      credentials: true
+      max_age: 3600
+      preflight_continue: false
+
+  # Global request-id injection for tracing
+  - name: correlation-id
+    config:
+      header_name: X-Request-ID
+      generator: uuid
+      echo_downstream: true

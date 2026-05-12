@@ -1,0 +1,70 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: embedding-client
+  namespace: platform
+  labels:
+    app: embedding-client
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: embedding-client
+  template:
+    metadata:
+      labels:
+        app: embedding-client
+      annotations:
+        sidecar.istio.io/inject: "true"
+    spec:
+      imagePullSecrets:
+        - name: ghcr-secret
+      containers:
+        - name: embedding-client
+          image: ghcr.io/noobed-max/fanout-ai/embedding-client:latest
+          ports:
+            - containerPort: 8080
+          env:
+            - name: PORT
+              value: "8080"
+            - name: VALKEY_ADDR
+              value: valkey.valkey.svc.cluster.local:6379
+            - name: VALKEY_PASSWORD
+              value: Valkey@2025!
+            - name: MILVUS_ADDR
+              value: milvus.milvus.svc.cluster.local:19530
+            - name: KAFKA_BROKERS
+              value: platform-kafka-kafka-bootstrap.kafka.svc.cluster.local:9092
+          readinessProbe:
+            httpGet:
+              path: /healthz/ready
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz/live
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 30
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: embedding-client
+  namespace: platform
+spec:
+  selector:
+    app: embedding-client
+  ports:
+    - port: 80
+      targetPort: 8080

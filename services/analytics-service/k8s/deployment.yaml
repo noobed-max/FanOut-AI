@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: analytics-service
+  namespace: platform
+  labels:
+    app: analytics-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: analytics-service
+  template:
+    metadata:
+      labels:
+        app: analytics-service
+      annotations:
+        sidecar.istio.io/inject: "true"
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      imagePullSecrets:
+        - name: ghcr-secret
+      containers:
+        - name: analytics-service
+          image: ghcr.io/noobed-max/fanout-ai/analytics-service:latest
+          ports:
+            - containerPort: 8080
+          env:
+            # PostgreSQL — write via pgBouncer pooler
+            - name: DATABASE_URL
+              value: postgres://platform_user:Platform@2025!@postgres-ha-pooler.platform.svc.cluster.local:5432/platform
+            # PostgreSQL — read-only replica for mat. view SELECT queries
+            - name: DATABASE_RO_URL
+              value: postgres://platform_user:Platform@2025!@postgres-ha-ro.platform.svc.cluster.local:5432/platform
+            # Valkey — real-time counters + HLL
+            - name: VALKEY_ADDR
+              value: valkey.valkey.svc.cluster.local:6379
+            - name: VALKEY_PASSWORD
+              value: Valkey@2025!
+            # Kafka — consumer for post.viewed and post.published
+            - name: KAFKA_BROKERS
+              value: platform-kafka-kafka-bootstrap.kafka.svc.cluster.local:9092
+            - name: PORT
+              value: "8080"
+          readinessProbe:
+            httpGet:
+              path: /healthz/ready
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz/ready
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 30
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: analytics-service
+  namespace: platform
+spec:
+  selector:
+    app: analytics-service
+  ports:
+    - port: 80
+      targetPort: 8080
+      protocol: TCP

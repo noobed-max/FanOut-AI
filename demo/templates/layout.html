@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}QuillStack{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f1117;--bg2:#161b27;--bg3:#1e2535;--bg4:#232d42;
+  --border:#2a3347;--border2:#354060;
+  --indigo:#6366f1;--indigo2:#818cf8;--indigo3:#a5b4fc;--indigo-dim:#6366f118;
+  --text:#e2e8f0;--text2:#94a3b8;--text3:#475569;
+  --green:#10b981;--red:#f87171;--yellow:#fbbf24;--purple:#a78bfa;
+}
+html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.6}
+a{color:inherit;text-decoration:none}
+button,input,textarea{font-family:inherit}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px}
+
+/* ── Nav ─────────────────────────────────────────────────── */
+nav{position:sticky;top:0;z-index:50;background:rgba(15,17,23,.85);backdrop-filter:blur(16px);border-bottom:1px solid var(--border)}
+.nav-inner{max-width:1100px;margin:0 auto;padding:0 24px;height:56px;display:flex;align-items:center;gap:20px}
+.nav-logo{display:flex;align-items:center;gap:9px;font-size:18px;font-weight:800}
+.nav-logo-icon{width:32px;height:32px;background:linear-gradient(135deg,var(--indigo),var(--purple));border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:15px}
+.nav-logo-text{background:linear-gradient(135deg,var(--indigo2),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.nav-links{display:flex;align-items:center;gap:4px;flex:1;margin-left:8px}
+.nav-link{padding:6px 12px;border-radius:8px;font-size:13px;font-weight:500;color:var(--text2);transition:.15s}
+.nav-link:hover{color:var(--text);background:var(--bg3)}
+.nav-link.active{color:var(--indigo2);background:var(--indigo-dim)}
+.nav-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.nav-btn{background:var(--indigo);color:#fff;border:none;padding:7px 18px;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;transition:.15s;text-decoration:none;display:inline-flex;align-items:center}
+.nav-btn:hover{background:#4f46e5}
+.nav-btn.ghost{background:transparent;border:1px solid var(--border);color:var(--text2)}
+.nav-btn.ghost:hover{border-color:var(--indigo);color:var(--indigo2)}
+/* User pill */
+.user-pill{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;background:var(--bg3);border:1px solid var(--border);border-radius:20px;cursor:pointer;transition:.15s;position:relative}
+.user-pill:hover{border-color:var(--border2)}
+.user-av{width:26px;height:26px;background:linear-gradient(135deg,var(--indigo),var(--purple));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff}
+.user-name{font-size:12px;font-weight:600;color:var(--text2)}
+.user-menu{position:absolute;top:calc(100% + 8px);right:0;background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:6px;min-width:150px;display:none;z-index:100;box-shadow:0 8px 32px #0008}
+.user-pill:hover .user-menu{display:block}
+.user-menu a{display:block;padding:8px 12px;border-radius:8px;font-size:13px;color:var(--text2);transition:.15s}
+.user-menu a:hover{background:var(--bg3);color:var(--text)}
+.user-menu .logout{color:var(--red)}
+.user-menu .logout:hover{background:rgba(248,113,113,.08)}
+.user-menu hr{border:none;border-top:1px solid var(--border);margin:4px 0}
+
+/* ── Page wrapper ─────────────────────────────────────────── */
+.page{max-width:1100px;margin:0 auto;padding:40px 24px}
+.page-sm{max-width:720px;margin:0 auto;padding:40px 24px}
+
+/* ── Cards ───────────────────────────────────────────────── */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:16px;overflow:hidden;transition:.2s}
+.card:hover{border-color:var(--border2);box-shadow:0 8px 32px rgba(99,102,241,.07)}
+
+/* ── Tags ───────────────────────────────────────────────── */
+.tag{display:inline-block;background:var(--indigo-dim);color:var(--indigo2);border:1px solid rgba(99,102,241,.25);padding:2px 10px;border-radius:20px;font-size:11px;font-weight:500}
+
+/* ── Buttons ─────────────────────────────────────────────── */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 18px;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;transition:.15s;border:none}
+.btn-primary{background:var(--indigo);color:#fff}
+.btn-primary:hover{background:#4f46e5}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--text2)}
+.btn-ghost:hover{border-color:var(--border2);color:var(--text)}
+.btn-danger{background:transparent;border:1px solid var(--border);color:var(--text3)}
+.btn-danger:hover{border-color:var(--red);color:var(--red)}
+
+/* ── Inputs ──────────────────────────────────────────────── */
+.input{width:100%;background:var(--bg3);border:1.5px solid var(--border);border-radius:10px;color:var(--text);padding:10px 14px;font-size:14px;outline:none;transition:.2s}
+.input:focus{border-color:var(--indigo);box-shadow:0 0 0 3px var(--indigo-dim)}
+.input::placeholder{color:var(--text3)}
+
+/* ── Toast ───────────────────────────────────────────────── */
+#toast{position:fixed;bottom:24px;right:24px;background:var(--bg3);border:1px solid var(--border);border-radius:12px;padding:10px 18px;font-size:13px;box-shadow:0 8px 32px #0008;transform:translateY(12px);opacity:0;transition:.25s;pointer-events:none;z-index:999}
+#toast.show{transform:translateY(0);opacity:1}
+#toast.error{border-color:var(--red);color:var(--red)}
+#toast.success{border-color:var(--green);color:var(--green)}
+
+/* ── Prose (post content) ────────────────────────────────── */
+.prose{color:var(--text2);line-height:1.8;font-size:15px}
+.prose h1,.prose h2,.prose h3,.prose h4{color:var(--text);font-weight:700;margin:28px 0 10px}
+.prose h1{font-size:26px}.prose h2{font-size:21px}.prose h3{font-size:17px}
+.prose p{margin-bottom:16px}
+.prose a{color:var(--indigo2)}
+.prose code{font-family:'JetBrains Mono',monospace;background:var(--bg3);border:1px solid var(--border);padding:2px 7px;border-radius:5px;font-size:13px;color:var(--indigo3)}
+.prose pre{background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:18px;overflow-x:auto;margin:18px 0}
+.prose pre code{background:none;border:none;padding:0;color:#a5b4fc;font-size:13px;line-height:1.7}
+.prose ul,.prose ol{padding-left:22px;margin-bottom:16px}
+.prose li{margin-bottom:6px}
+.prose strong{color:var(--text);font-weight:600}
+.prose blockquote{border-left:3px solid var(--indigo);padding:12px 16px;background:var(--bg3);border-radius:0 8px 8px 0;margin:18px 0}
+.prose blockquote p{margin:0}
+.prose table{width:100%;border-collapse:collapse;margin:18px 0;font-size:13px}
+.prose th{background:var(--bg3);padding:10px 14px;text-align:left;color:var(--indigo2);border:1px solid var(--border);font-weight:600}
+.prose td{padding:10px 14px;border:1px solid var(--border)}
+.prose hr{border:none;border-top:1px solid var(--border);margin:28px 0}
+</style>
+{% block head %}{% endblock %}
+</head>
+<body>
+<nav>
+  <div class="nav-inner">
+    <a href="/" class="nav-logo">
+      <div class="nav-logo-icon">✦</div>
+      <span class="nav-logo-text">QuillStack</span>
+    </a>
+    <div class="nav-links">
+      <a href="/" class="nav-link {% if page=='feed' %}active{% endif %}">Feed</a>
+      <a href="/search" class="nav-link {% if page=='search' %}active{% endif %}">Search</a>
+      {% if current_user %}
+      <a href="/ai" class="nav-link {% if page=='ai' %}active{% endif %}">✨ AI Chat</a>
+      {% endif %}
+    </div>
+    <div class="nav-right">
+      {% if current_user %}
+        <a href="/write"><button class="nav-btn" style="font-size:13px;padding:7px 16px">✍️ Write</button></a>
+        <div class="user-pill">
+          <div class="user-av">{{ current_user.username[0].upper() }}</div>
+          <span class="user-name">{{ current_user.username }}</span>
+          <div class="user-menu">
+            <a href="/profile">👤 My Profile</a>
+            <a href="/ai">✨ AI Chat</a>
+            <hr>
+            <a href="/logout" class="logout">Sign out</a>
+          </div>
+        </div>
+      {% else %}
+        <a href="/login" class="nav-btn ghost">Sign in</a>
+        <a href="/register" class="nav-btn">Join free</a>
+      {% endif %}
+    </div>
+  </div>
+</nav>
+
+{% block content %}{% endblock %}
+
+<div id="toast"></div>
+<script>
+function toast(msg, type='') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'show ' + type;
+  setTimeout(() => { t.className = ''; }, 3500);
+}
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

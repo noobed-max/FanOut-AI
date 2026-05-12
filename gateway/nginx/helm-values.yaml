@@ -1,0 +1,96 @@
+# nginx ingress-nginx Helm values
+# Chart: ingress-nginx/ingress-nginx 4.15.x (controller v1.15.x)
+# Source: https://kubernetes.github.io/ingress-nginx
+
+controller:
+  image:
+    tag: "v1.15.0"
+
+  # Istio sidecar for mTLS
+  podAnnotations:
+    sidecar.istio.io/inject: "true"
+
+  # Expose externally as LoadBalancer
+  service:
+    type: LoadBalancer
+    externalTrafficPolicy: Local   # preserve source IP for rate limiting
+
+  # ModSecurity + OWASP CRS
+  config:
+    # ── ModSecurity WAF ──────────────────────────────────────────────────────
+    enable-modsecurity: "true"
+    enable-owasp-modsecurity-crs: "true"
+    modsecurity-snippet: |
+      SecRuleEngine On
+      SecRequestBodyAccess On
+      SecRequestBodyLimit 20971520
+      SecRequestBodyNoFilesLimit 1048576
+      SecResponseBodyAccess Off
+
+      # Paranoia level 1 — balanced (increase to 2 for stricter enforcement)
+      SecAction "id:900000,phase:1,nolog,pass,t:none,setvar:tx.paranoia_level=1"
+
+      # Block threshold: anomaly score >= 5
+      SecAction "id:900110,phase:1,nolog,pass,t:none,setvar:tx.inbound_anomaly_score_threshold=5"
+
+      # Exclude false positives for Tiptap JSON rich-text bodies
+      # Tiptap ProseMirror JSON contains HTML-like content that triggers CRS 941xxx rules
+      SecRuleUpdateTargetById 941100 "!REQUEST_BODY"
+      SecRuleUpdateTargetById 941110 "!REQUEST_BODY"
+      SecRuleUpdateTargetById 941160 "!REQUEST_BODY"
+      SecRuleUpdateTargetById 949110 "!REQUEST_BODY"
+
+      # Audit log — relevant events only
+      SecAuditEngine RelevantOnly
+      SecAuditLogParts ABIJDEFHZ
+
+    # ── TLS ────────────────────────────────────────────────────────────────
+    ssl-protocols: "TLSv1.3"
+    ssl-ciphers: "TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256"
+    ssl-prefer-server-ciphers: "true"
+
+    # ── HSTS ───────────────────────────────────────────────────────────────
+    hsts: "true"
+    hsts-max-age: "31536000"
+    hsts-include-subdomains: "true"
+
+    # ── Proxy ──────────────────────────────────────────────────────────────
+    use-forwarded-headers: "true"
+    forwarded-for-header: "X-Forwarded-For"
+
+    # ── Rate limiting zones (Nginx http-level) ──────────────────────────────
+    # Applied per-path via server-snippet in Ingress annotations
+    http-snippet: |
+      limit_req_zone $binary_remote_addr zone=auth_zone:10m    rate=5r/m;
+      limit_req_zone $binary_remote_addr zone=ai_gen_zone:10m  rate=100r/h;
+      limit_req_zone $binary_remote_addr zone=feed_zone:10m    rate=60r/m;
+      limit_req_zone $binary_remote_addr zone=global_zone:10m  rate=200r/m;
+      limit_req_status 429;
+
+    # ── Logging ───────────────────────────────────────────────────────────
+    log-format-upstream: >-
+      $remote_addr - $remote_user [$time_local] "$request" $status
+      $body_bytes_sent "$http_referer" "$http_user_agent"
+      rt=$request_time uct="$upstream_connect_time"
+      urt="$upstream_response_time" X-Request-ID=$http_x_request_id
+
+    # ── Timeouts ──────────────────────────────────────────────────────────
+    proxy-read-timeout: "120"   # AI generate can take up to 90s server-side
+    proxy-send-timeout: "120"
+    proxy-connect-timeout: "5"
+
+  # Resources
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  # Replica count
+  replicaCount: 2
+
+  podDisruptionBudget:
+    enabled: true
+    maxUnavailable: 1
